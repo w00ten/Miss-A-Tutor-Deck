@@ -99,6 +99,88 @@ app.get('/api/auth/status', (_req, res) => {
   });
 });
 
+// Cloud State Persistence (Upstash Redis REST API — optional, zero extra dependencies)
+function getUpstashConfig(): { url: string; token: string } | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim().replace(/\/+$/, '');
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!url || !token) return null;
+  return { url, token };
+}
+
+function getUserStateKey(username: string): string {
+  return `tutor_deck:state:${username.trim().toLowerCase()}`;
+}
+
+async function upstashCommand(
+  config: { url: string; token: string },
+  command: unknown[]
+): Promise<unknown> {
+  const response = await fetch(config.url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${config.token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(command),
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Upstash error (${response.status}): ${text}`);
+  }
+  const json = (await response.json()) as { result?: unknown; error?: string };
+  if (json.error) {
+    throw new Error(json.error);
+  }
+  return json.result ?? null;
+}
+
+app.get('/api/state', requireAuth, async (req, res) => {
+  const config = getUpstashConfig();
+  if (!config) {
+    res.json({ configured: false, data: null });
+    return;
+  }
+  const username = (req as express.Request & { user?: string }).user || 'default';
+  try {
+    const raw = await upstashCommand(config, ['GET', getUserStateKey(username)]);
+    if (typeof raw !== 'string' || !raw) {
+      res.json({ configured: true, data: null });
+      return;
+    }
+    res.json({ configured: true, data: JSON.parse(raw) });
+  } catch (err) {
+    console.error('[GET /api/state]', err);
+    res.status(500).json({ error: 'Failed to load saved workspace from cloud.' });
+  }
+});
+
+app.put('/api/state', requireAuth, async (req, res) => {
+  const config = getUpstashConfig();
+  if (!config) {
+    res.json({ configured: false, saved: false });
+    return;
+  }
+  const { students, lessons, preferences } = req.body ?? {};
+  if (!Array.isArray(students) || !Array.isArray(lessons) || !preferences || typeof preferences !== 'object') {
+    res.status(400).json({ error: 'Invalid workspace payload.' });
+    return;
+  }
+  const username = (req as express.Request & { user?: string }).user || 'default';
+  try {
+    const payload = JSON.stringify({
+      students,
+      lessons,
+      preferences,
+      updatedAt: new Date().toISOString(),
+    });
+    await upstashCommand(config, ['SET', getUserStateKey(username), payload]);
+    res.json({ configured: true, saved: true });
+  } catch (err) {
+    console.error('[PUT /api/state]', err);
+    res.status(500).json({ error: 'Failed to save workspace to cloud.' });
+  }
+});
+
 app.post('/api/auth/login', (req, res) => {
   const { username, password } = req.body ?? {};
   if (typeof username !== 'string' || typeof password !== 'string') {
