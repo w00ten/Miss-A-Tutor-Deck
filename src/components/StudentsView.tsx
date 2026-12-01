@@ -141,7 +141,7 @@ export function StudentsView({
             Student Roster &amp; Progress Sheet
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Manage student profiles, copy one-line Google Sheets column updates, and export formatted Excel workbooks with your logo and header.
+            Manage student profiles, copy one-line Google Sheets column updates, and export formatted Excel workbooks.
           </p>
         </div>
 
