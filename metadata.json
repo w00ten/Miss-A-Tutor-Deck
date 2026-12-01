@@ -1,0 +1,8 @@
+{
+  "name": "Aud TutorDesk",
+  "description": "English tutoring studio for student progress reports, parent updates, Google Sheets exports, dyslexia-friendly lesson plans, and an elementary to middle school grammar guide.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
