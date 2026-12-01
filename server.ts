@@ -250,29 +250,55 @@ async function generateContentWithFallback(
   ai: GoogleGenAI,
   contents: string,
   config: Record<string, unknown>
-) {
+): Promise<{ text?: string }> {
+  const upstash = getUpstashConfig();
+  const promptHash = crypto
+    .createHash('sha256')
+    .update(
+      JSON.stringify({
+        contents,
+        systemInstruction: config.systemInstruction ?? '',
+        responseSchema: config.responseSchema ?? null,
+      })
+    )
+    .digest('hex');
+  const cacheKey = `tutor_deck:prompt_cache:${promptHash}`;
+
+  if (upstash) {
+    try {
+      const cached = await upstashCommand(upstash, ['GET', cacheKey]);
+      if (typeof cached === 'string' && cached.length > 0) {
+        return { text: cached };
+      }
+    } catch (cacheErr) {
+      console.warn('[prompt-cache] GET failed, continuing to Gemini:', cacheErr);
+    }
+  }
+
   let lastErr: unknown;
   for (let i = 0; i < GEMINI_MODELS.length; i++) {
     const model = GEMINI_MODELS[i];
     const modelConfig = { ...config };
-    const maxAttempts = 1;
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      try {
-        return await ai.models.generateContent({
-          model,
-          contents,
-          config: modelConfig,
-        });
-      } catch (err) {
-        lastErr = err;
-        if (!isRetryableGeminiError(err)) {
-          throw err;
-        }
-        console.warn(`[gemini] ${model} attempt ${attempt} failed (503/429), retrying/falling back...`);
-        if (attempt < maxAttempts) {
-          await new Promise((r) => setTimeout(r, 800));
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents,
+        config: modelConfig,
+      });
+      if (upstash && response.text) {
+        try {
+          await upstashCommand(upstash, ['SET', cacheKey, response.text, 'EX', 604800]);
+        } catch (cacheErr) {
+          console.warn('[prompt-cache] SET failed:', cacheErr);
         }
       }
+      return response;
+    } catch (err) {
+      lastErr = err;
+      if (!isRetryableGeminiError(err)) {
+        throw err;
+      }
+      console.warn(`[gemini] ${model} failed (503/429/404), falling back...`);
     }
   }
   throw lastErr;
