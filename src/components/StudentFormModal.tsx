@@ -18,6 +18,7 @@ interface StudentFormModalProps {
 }
 
 const PRESET_GRADES = [
+  'Preschool',
   'Early Primary',
   'Lower Primary (Phonics)',
   'Elementary / Upper Primary',
