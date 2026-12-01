@@ -227,8 +227,7 @@ function getAiClient(): GoogleGenAI {
 
 const GEMINI_MODELS = [
   'gemini-4-hydrogen',
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
+  'gemini-3.8-flash',
 ] as const;
 
 function isRetryableGeminiError(err: unknown): boolean {
@@ -236,8 +235,10 @@ function isRetryableGeminiError(err: unknown): boolean {
   return (
     msg.includes('503') ||
     msg.includes('429') ||
+    msg.includes('404') ||
     msg.includes('UNAVAILABLE') ||
     msg.includes('RESOURCE_EXHAUSTED') ||
+    msg.includes('NOT_FOUND') ||
     msg.toLowerCase().includes('high demand') ||
     msg.toLowerCase().includes('overloaded')
   );
@@ -252,9 +253,6 @@ async function generateContentWithFallback(
   for (let i = 0; i < GEMINI_MODELS.length; i++) {
     const model = GEMINI_MODELS[i];
     const modelConfig = { ...config };
-    if (model.startsWith('gemini-2.5')) {
-      delete modelConfig.thinkingConfig;
-    }
     const maxAttempts = i === 0 ? 2 : 1;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
