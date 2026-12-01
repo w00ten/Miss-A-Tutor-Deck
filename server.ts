@@ -225,6 +225,59 @@ function getAiClient(): GoogleGenAI {
   });
 }
 
+const GEMINI_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+] as const;
+
+function isRetryableGeminiError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes('503') ||
+    msg.includes('429') ||
+    msg.includes('UNAVAILABLE') ||
+    msg.includes('RESOURCE_EXHAUSTED') ||
+    msg.toLowerCase().includes('high demand') ||
+    msg.toLowerCase().includes('overloaded')
+  );
+}
+
+async function generateContentWithFallback(
+  ai: GoogleGenAI,
+  contents: string,
+  config: Record<string, unknown>
+) {
+  let lastErr: unknown;
+  for (let i = 0; i < GEMINI_MODELS.length; i++) {
+    const model = GEMINI_MODELS[i];
+    const modelConfig = { ...config };
+    if (model.startsWith('gemini-2.5')) {
+      delete modelConfig.thinkingConfig;
+    }
+    const maxAttempts = i === 0 ? 2 : 1;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await ai.models.generateContent({
+          model,
+          contents,
+          config: modelConfig,
+        });
+      } catch (err) {
+        lastErr = err;
+        if (!isRetryableGeminiError(err)) {
+          throw err;
+        }
+        console.warn(`[gemini] ${model} attempt ${attempt} failed (503/429), retrying/falling back...`);
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 800));
+        }
+      }
+    }
+  }
+  throw lastErr;
+}
+
 function handleApiError(res: express.Response, err: unknown, context: string) {
   console.error(`[${context}]`, err);
   const message =
@@ -285,10 +338,7 @@ Requirements:
 3. excelSummary: A concise 1-2 sentence summary (strictly under ${maxChars} characters) engineered to fit neatly inside a single Google Sheets or Excel spreadsheet column cell.
 ${nextStepsInstruction}`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: prompt,
-      config: {
+    const response = await generateContentWithFallback(ai, prompt, {
         systemInstruction:
           'You are an experienced English literacy specialist and special-needs tutor assistant. Produce warm, accurate, parent-friendly and classroom-practical writing without robotic filler.',
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -306,7 +356,6 @@ ${nextStepsInstruction}`;
           },
           required: ['parentMessage', 'fullReport', 'excelSummary', 'suggestedNextSteps'],
         },
-      },
     });
 
     const raw = (response.text ?? '{}').trim();
@@ -359,10 +408,7 @@ Also include:
 - accommodations: 6 pairs of { area, approach } tailored to this learner
 - assessmentChecklist: 8 observable skill statements to track after Session 1.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: prompt,
-      config: {
+    const response = await generateContentWithFallback(ai, prompt, {
         systemInstruction:
           'You are a structured-literacy and dyslexia specialist designing confidence-building, step-by-step English lesson plans and printable student worksheets. Keep instructions short, numbered, and clear.',
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -445,7 +491,6 @@ Also include:
             'sessions',
           ],
         },
-      },
     });
 
     const raw = (response.text ?? '{}').trim();
@@ -475,10 +520,7 @@ Return:
 - teachingTip: 1 crisp sentence explaining how to introduce this rule verbally first
 - items: 5 short practice questions (fill-in-the-blank, sentence building, or quick correction) with 3 multiple-choice options each, the correct answer index (0-2), and a brief 1-sentence explanation.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: prompt,
-      config: {
+    const response = await generateContentWithFallback(ai, prompt, {
         systemInstruction:
           'You create crystal-clear, low-clutter elementary and middle school English grammar practice questions suitable for dyslexic and neurodivergent learners.',
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
@@ -503,7 +545,6 @@ Return:
           },
           required: ['teachingTip', 'items'],
         },
-      },
     });
 
     const raw = (response.text ?? '{}').trim();
