@@ -682,10 +682,18 @@ export function LessonStudioView({
                   <input
                     type="text"
                     value={genGrade}
+                    list="lesson-preset-grades"
                     onChange={(e) => setGenGrade(e.target.value)}
                     required
                     className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-[#0F4C81]"
                   />
+                  <datalist id="lesson-preset-grades">
+                    <option value="Preschool" />
+                    <option value="Early Primary" />
+                    <option value="Elementary / Upper Primary" />
+                    <option value="Middle School (Grades 6–8)" />
+                    <option value="Grade 9 English" />
+                  </datalist>
                 </div>
               </div>
 
