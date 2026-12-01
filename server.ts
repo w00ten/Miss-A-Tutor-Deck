@@ -228,6 +228,8 @@ function getAiClient(): GoogleGenAI {
 const GEMINI_MODELS = [
   'gemini-4-hydrogen',
   'gemini-3.8-flash',
+  'gemini-4-neon',
+  'gemini-4-argon',
 ] as const;
 
 function isRetryableGeminiError(err: unknown): boolean {
@@ -253,7 +255,7 @@ async function generateContentWithFallback(
   for (let i = 0; i < GEMINI_MODELS.length; i++) {
     const model = GEMINI_MODELS[i];
     const modelConfig = { ...config };
-    const maxAttempts = i === 0 ? 2 : 1;
+    const maxAttempts = 1;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         return await ai.models.generateContent({
