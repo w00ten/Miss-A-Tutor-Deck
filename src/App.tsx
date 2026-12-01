@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TopNav } from './components/TopNav';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { StudentsView } from './components/StudentsView';
@@ -85,6 +85,80 @@ export default function App() {
     student: StudentRecord | null;
   }>({ open: false, mode: 'add', student: null });
   const [showPreferencesModal, setShowPreferencesModal] = useState(false);
+  const [cloudSyncReady, setCloudSyncReady] = useState(false);
+  const skipNextCloudSaveRef = useRef(false);
+
+  useEffect(() => {
+    if (!authSession) {
+      setCloudSyncReady(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/state', {
+          headers: { Authorization: `Bearer ${authSession.token}` },
+        });
+        if (res.status === 401) {
+          if (!cancelled) handleSessionExpired();
+          return;
+        }
+        if (res.ok) {
+          const body = await res.json();
+          if (!cancelled && body?.configured && body?.data) {
+            skipNextCloudSaveRef.current = true;
+            if (Array.isArray(body.data.students)) {
+              setStudents(body.data.students);
+              if (body.data.students[0]?.id) {
+                setSelectedStudentId(body.data.students[0].id);
+              }
+            }
+            if (Array.isArray(body.data.lessons)) {
+              setLessons(body.data.lessons);
+              if (body.data.lessons[0]?.id) {
+                setActiveProgramId(body.data.lessons[0].id);
+              }
+            }
+            if (body.data.preferences && typeof body.data.preferences === 'object') {
+              setPreferences({ ...DEFAULT_PREFERENCES, ...body.data.preferences });
+            }
+          }
+        }
+      } catch {
+        // Fall back to localStorage if cloud load fails
+      } finally {
+        if (!cancelled) setCloudSyncReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authSession]);
+  useEffect(() => {
+    if (!authSession || !cloudSyncReady) return;
+    if (skipNextCloudSaveRef.current) {
+      skipNextCloudSaveRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch('/api/state', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authSession.token}`,
+          },
+          body: JSON.stringify({ students, lessons, preferences }),
+        });
+        if (res.status === 401) {
+          handleSessionExpired();
+        }
+      } catch {
+        // Ignore transient network errors; localStorage still holds the latest state
+      }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [authSession, cloudSyncReady, students, lessons, preferences]);
 
   useEffect(() => {
     try {
