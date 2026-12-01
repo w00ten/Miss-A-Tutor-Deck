@@ -22,6 +22,20 @@ import {
   exportStudentsSheetCsv,
 } from '../utils/exportUtils';
 
+function formatUpdatedTimestamp(value: string): string {
+  if (!value) return '—';
+  if (value.includes('T')) {
+    const date = new Date(value);
+    if (!Number.isNaN(date.getTime())) {
+      return date.toLocaleString(undefined, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      });
+    }
+  }
+  return value;
+}
+
 interface StudentsViewProps {
   students: StudentRecord[];
   authToken: string;
@@ -462,6 +476,9 @@ export function StudentsView({
                   <p className="mt-3 text-sm text-slate-600 line-clamp-2 leading-relaxed">
                     {student.excelSummary}
                   </p>
+                  <div className="mt-2.5 text-[11px] font-mono tabular-nums text-slate-400">
+                    Updated {formatUpdatedTimestamp(student.lastUpdated)}
+                  </div>
                 </button>
               );
             })}
@@ -485,7 +502,7 @@ export function StudentsView({
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums">
-                      Updated {selectedStudent.lastUpdated}
+                      Updated {formatUpdatedTimestamp(selectedStudent.lastUpdated)}
                     </span>
                   </div>
                   <h2 className="font-display text-2xl font-semibold text-slate-900">
