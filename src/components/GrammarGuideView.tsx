@@ -123,7 +123,7 @@ export function GrammarGuideView({
             Elementary &amp; Middle School Grammar Guide
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Clear, low-clutter grammar rules, visual letter cues, interactive sentence building blocks, and instant practice checks for Grades 1–9.
+            Clear, low-clutter grammar rules, visual letter cues, interactive sentence building blocks, and instant practice checks for Preschool–Grade 9.
           </p>
         </div>
 
