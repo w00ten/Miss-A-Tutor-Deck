@@ -227,14 +227,14 @@ export default function App() {
       excelSummary: string;
     }
   ) {
-    const today = new Date().toISOString().slice(0, 10);
+    const nowIso = new Date().toISOString();
     setStudents((prev) =>
       prev.map((s) =>
         s.id === studentId
           ? {
               ...s,
               ...updates,
-              lastUpdated: today,
+              lastUpdated: nowIso,
             }
           : s
       )
@@ -261,7 +261,7 @@ export default function App() {
     roughNotes: string;
     excelSummary: string;
   }) {
-    const today = new Date().toISOString().slice(0, 10);
+    const nowIso = new Date().toISOString();
     if (studentModalState.mode === 'edit' && studentModalState.student) {
       const targetId = studentModalState.student.id;
       setStudents((prev) =>
@@ -276,7 +276,7 @@ export default function App() {
                 focusAreas: data.focusAreas,
                 roughNotes: data.roughNotes,
                 excelSummary: data.excelSummary || s.excelSummary,
-                lastUpdated: today,
+                lastUpdated: nowIso,
               }
             : s
         )
@@ -301,7 +301,7 @@ export default function App() {
       excelSummary:
         data.excelSummary ||
         `${data.name} (${data.gradeLevel}): working on ${focusSummary}.`,
-      lastUpdated: today,
+      lastUpdated: nowIso,
     };
 
     setStudents((prev) => [record, ...prev]);
